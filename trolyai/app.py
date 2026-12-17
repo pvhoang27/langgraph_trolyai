@@ -1,4 +1,4 @@
-"""Giao diện Gradio cho TroLy.AI.
+"""Giao diện Gradio cho TroLy.AI: python app.py
 
 Mỗi trình duyệt có một mã người dùng ngẫu nhiên lưu trong localStorage (gr.BrowserState):
 mở lại trang hay khởi động lại app vẫn là cùng người, cùng workspace, cùng hội thoại.
@@ -6,31 +6,25 @@ mở lại trang hay khởi động lại app vẫn là cùng người, cùng wo
 
 import os
 import re
-import threading
+import sys
 import uuid
 from pathlib import Path
 
 import gradio as gr
+from dotenv import load_dotenv
 
-from agent import TroLyAI, mo_bo_nho
+THU_MUC = Path(__file__).parent
+sys.path.insert(0, str(THU_MUC / "src"))   # chạy được cả khi chưa `pip install -e .`
+load_dotenv(THU_MUC / ".env")
 
-THU_MUC_DU_LIEU = Path(os.getenv("TROLYAI_DATA", Path(__file__).parent / "data"))
+from trolyai import TroLyAI  # noqa: E402
+
 _HOP_LE = re.compile(r"^[0-9a-f]{32}$")
-
-_bo_nho = mo_bo_nho(THU_MUC_DU_LIEU / "memory.db")
-_tro_ly: dict[str, TroLyAI] = {}
-_khoa = threading.Lock()
-
-
-def lay_tro_ly(nguoi_dung: str) -> TroLyAI:
-    with _khoa:
-        if nguoi_dung not in _tro_ly:
-            _tro_ly[nguoi_dung] = TroLyAI(THU_MUC_DU_LIEU / "workspaces" / nguoi_dung, _bo_nho)
-        return _tro_ly[nguoi_dung]
+tro_ly = TroLyAI(os.getenv("TROLYAI_DATA", THU_MUC / "data"))
 
 
 def phien_hop_le(phien: dict | None) -> dict:
-    """BrowserState do trình duyệt gửi lên: không tin, kiểm tra rồi mới dùng làm tên thư mục."""
+    """BrowserState do trình duyệt gửi lên: không tin, kiểm tra rồi mới dùng."""
     phien = dict(phien or {})
     for khoa in ("nguoi_dung", "thread"):
         if not _HOP_LE.match(str(phien.get(khoa, ""))):
@@ -42,14 +36,13 @@ def phien_hop_le(phien: dict | None) -> dict:
 
 def khi_mo_trang(phien):
     phien = phien_hop_le(phien)
-    lich_su = lay_tro_ly(phien["nguoi_dung"]).lich_su(phien["thread"])
-    return phien, lich_su, ""
+    return phien, tro_ly.lich_su(phien["nguoi_dung"], phien["thread"]), ""
 
 
 def hien_cau_hoi(phien, tin_nhan: str):
     """Bước 1: hiện ngay câu hỏi lên khung chat, xóa ô nhập."""
     phien = phien_hop_le(phien)
-    lich_su = lay_tro_ly(phien["nguoi_dung"]).lich_su(phien["thread"])
+    lich_su = tro_ly.lich_su(phien["nguoi_dung"], phien["thread"])
     if tin_nhan.strip():
         lich_su.append({"role": "user", "content": tin_nhan})
     return phien, lich_su, "", tin_nhan
@@ -57,13 +50,13 @@ def hien_cau_hoi(phien, tin_nhan: str):
 
 def tra_loi(phien, tin_nhan: str, tieu_chuan: str):
     """Bước 2: chạy agent rồi vẽ lại hội thoại từ checkpoint."""
-    tro_ly = lay_tro_ly(phien["nguoi_dung"])
+    nguoi_dung, thread = phien["nguoi_dung"], phien["thread"]
     if not tin_nhan.strip():
-        return tro_ly.lich_su(phien["thread"]), gr.skip()
+        return tro_ly.lich_su(nguoi_dung, thread), gr.skip()
     try:
-        kq = tro_ly.xu_ly(phien["thread"], tin_nhan, tieu_chuan)
+        kq = tro_ly.xu_ly(nguoi_dung, thread, tin_nhan, tieu_chuan)
     except Exception as e:
-        lich_su = tro_ly.lich_su(phien["thread"])
+        lich_su = tro_ly.lich_su(nguoi_dung, thread)
         lich_su.append({"role": "assistant", "content": f"⚠️ Lỗi: {e}"})
         return lich_su, ""
 
@@ -74,7 +67,7 @@ def tra_loi(phien, tin_nhan: str, tieu_chuan: str):
     else:
         trang_thai = "⚠️ Chưa đạt sau số lần làm lại tối đa"
     danh_gia = f"**Kiểm duyệt:** {trang_thai} · {kq.so_lan_cham} lần chấm\n\n{kq.nhan_xet}"
-    return tro_ly.lich_su(phien["thread"]), danh_gia
+    return tro_ly.lich_su(nguoi_dung, thread), danh_gia
 
 
 def cuoc_tro_chuyen_moi(phien):
@@ -122,7 +115,7 @@ with gr.Blocks(title="TroLy.AI") as app:
 
 if __name__ == "__main__":
     app.launch(
-        server_name="0.0.0.0",
+        server_name=os.getenv("HOST", "0.0.0.0"),
         server_port=int(os.getenv("PORT", "7860")),
         share=os.getenv("GRADIO_SHARE") == "1",
         theme=gr.themes.Soft(primary_hue="blue", neutral_hue="slate"),

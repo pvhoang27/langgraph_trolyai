@@ -1,0 +1,6 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "trolyai": "./src/trolyai/graph.py:graph"
+  }
+}

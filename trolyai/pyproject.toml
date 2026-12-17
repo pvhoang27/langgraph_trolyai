@@ -1,0 +1,28 @@
+[project]
+name = "trolyai"
+version = "0.1.0"
+description = "TroLy.AI: trợ lý AI doanh nghiệp Worker + Evaluator trên LangGraph"
+requires-python = ">=3.10"
+dependencies = [
+    "langgraph>=1.0",
+    "langgraph-checkpoint-sqlite",
+    "langchain-openai",
+    "langchain-community",
+    "ddgs",
+    "gradio>=6",
+    "python-dotenv",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "langgraph-cli[inmem]"]
+
+[build-system]
+requires = ["setuptools>=73"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
