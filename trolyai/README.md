@@ -34,3 +34,12 @@ Biến môi trường (tùy chọn): `MODEL_NAME`, `OLLAMA_BASE_URL`, `SO_LAN_CH
 | Reset không xóa bộ nhớ | "Cuộc trò chuyện mới" mở thread mới; workspace vẫn giữ |
 | Mỗi trợ lý mở một kết nối SQLite | Một checkpointer dùng chung; mở lại trang thì hội thoại cũ hiện lại |
 | Bản nháp bị chấm trượt hiện trong chat | Mỗi lượt chỉ hiện câu trả lời cuối |
+
+## Chạy trên Kaggle (model miễn phí)
+
+Import `trolyai_kaggle.ipynb`, Settings: **GPU T4 x2**, Internet **On** → **Run All** trong phiên **Draft**. Notebook:
+
+1. Ghi ra đúng `requirements.txt`, `tools.py`, `agent.py`, `app.py` (`%%writefile`), cài thư viện, chạy Ollama + `qwen3:14b`.
+2. Dùng `TroLyAI` từ Python: nghiên cứu + lưu báo cáo, tính ROI, rồi mở **cuộc trò chuyện mới** (hội thoại trống nhưng workspace vẫn còn file). Sau mỗi yêu cầu **xem lại lượt chạy** từ checkpoint: node nào chạy, gọi tool gì, `nhan_xet` / `so_lan_cham` đổi ra sao; graph tô màu kèm số lần đi qua.
+3. Chạy `python app.py` ở nền với `GRADIO_SHARE=1`, in link `https://….gradio.live`.
+4. Nén `data/` (memory.db + workspaces) và `output/` (ảnh luồng chạy, log) thành `output.zip`: giải nén ngay trong thư mục này.
