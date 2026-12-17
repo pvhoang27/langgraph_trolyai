@@ -7,6 +7,7 @@ mở lại trang hay khởi động lại app vẫn là cùng người, cùng wo
 import os
 import re
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -17,7 +18,7 @@ THU_MUC = Path(__file__).parent
 sys.path.insert(0, str(THU_MUC / "src"))   # chạy được cả khi chưa `pip install -e .`
 load_dotenv(THU_MUC / ".env")
 
-from trolyai import TroLyAI  # noqa: E402
+from trolyai import KetQua, TroLyAI  # noqa: E402
 
 _HOP_LE = re.compile(r"^[0-9a-f]{32}$")
 tro_ly = TroLyAI(os.getenv("TROLYAI_DATA", THU_MUC / "data"))
@@ -48,26 +49,59 @@ def hien_cau_hoi(phien, tin_nhan: str):
     return phien, lich_su, "", tin_nhan
 
 
-def tra_loi(phien, tin_nhan: str, tieu_chuan: str):
-    """Bước 2: chạy agent rồi vẽ lại hội thoại từ checkpoint."""
-    nguoi_dung, thread = phien["nguoi_dung"], phien["thread"]
-    if not tin_nhan.strip():
-        return tro_ly.lich_su(nguoi_dung, thread), gr.skip()
-    try:
-        kq = tro_ly.xu_ly(nguoi_dung, thread, tin_nhan, tieu_chuan)
-    except Exception as e:
-        lich_su = tro_ly.lich_su(nguoi_dung, thread)
-        lich_su.append({"role": "assistant", "content": f"⚠️ Lỗi: {e}"})
-        return lich_su, ""
-
+def _dong_kiem_duyet(kq: KetQua) -> str:
     if kq.can_hoi_nguoi_dung:
         trang_thai = "❓ Trợ lý cần thêm thông tin"
     elif kq.da_dat:
         trang_thai = "✅ Đạt tiêu chuẩn"
     else:
         trang_thai = "⚠️ Chưa đạt sau số lần làm lại tối đa"
-    danh_gia = f"**Kiểm duyệt:** {trang_thai} · {kq.so_lan_cham} lần chấm\n\n{kq.nhan_xet}"
-    return tro_ly.lich_su(nguoi_dung, thread), danh_gia
+    return f"**Kiểm duyệt:** {trang_thai} · {kq.so_lan_cham} lần chấm\n\n{kq.nhan_xet}"
+
+
+def _khung_buoc(cac_buoc: list[str], tieu_de: str, trang_thai: str) -> dict:
+    """Tin 'thinking' gập lại được của gr.Chatbot, liệt kê các bước agent đã làm."""
+    return {
+        "role": "assistant",
+        "content": "\n".join(f"- {b}" for b in cac_buoc) or "🤔 Đang suy nghĩ…",
+        "metadata": {"title": tieu_de, "status": trang_thai},
+    }
+
+
+def tra_loi(phien, tin_nhan: str, tieu_chuan: str):
+    """Bước 2: chạy agent, hiện từng bước khi đang chạy, xong thì vẽ lại hội thoại từ checkpoint."""
+    nguoi_dung, thread = phien["nguoi_dung"], phien["thread"]
+    if not tin_nhan.strip():
+        yield tro_ly.lich_su(nguoi_dung, thread), gr.skip()
+        return
+
+    truoc = tro_ly.lich_su(nguoi_dung, thread) + [{"role": "user", "content": tin_nhan}]
+    cac_buoc: list[str] = []
+    bat_dau = time.monotonic()
+
+    def dang_chay():
+        giay = int(time.monotonic() - bat_dau)
+        return truoc + [_khung_buoc(cac_buoc, f"⏳ Đang xử lý… {giay}s", "pending")], "⏳ Đang xử lý…"
+
+    yield dang_chay()
+    try:
+        for buoc in tro_ly.xu_ly_tung_buoc(nguoi_dung, thread, tin_nhan, tieu_chuan):
+            if isinstance(buoc, KetQua):
+                kq = buoc
+            else:
+                cac_buoc.append(buoc)
+                yield dang_chay()
+    except Exception as e:
+        lich_su = tro_ly.lich_su(nguoi_dung, thread)
+        lich_su.append({"role": "assistant", "content": f"⚠️ Lỗi: {e}"})
+        yield lich_su, ""
+        return
+
+    # Khung các bước đặt ngay trước câu trả lời cuối (chỉ hiện ở lượt này, không lưu vào bộ nhớ).
+    lich_su = tro_ly.lich_su(nguoi_dung, thread)
+    giay = int(time.monotonic() - bat_dau)
+    lich_su.insert(len(lich_su) - 1, _khung_buoc(cac_buoc, f"Các bước ({giay}s)", "done"))
+    yield lich_su, _dong_kiem_duyet(kq)
 
 
 def cuoc_tro_chuyen_moi(phien):

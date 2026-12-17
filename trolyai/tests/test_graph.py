@@ -1,6 +1,21 @@
 """Graph với model giả: luồng Worker ⇄ tools → Evaluator, bộ nhớ, tách người dùng."""
 
-from trolyai import TroLyAI
+from trolyai import KetQua, TroLyAI
+
+
+def test_xu_ly_tung_buoc_bao_tien_trinh(kich_ban, tmp_path):
+    kich_ban.goi_tool = [("ghi_bao_cao", {"ten_file": "bc.md", "noi_dung": "# Báo cáo"})]
+    kich_ban.ket_qua_cham = [False, True]
+    *cac_buoc, kq = TroLyAI(tmp_path).xu_ly_tung_buoc("lan", "t1", "Viết và lưu báo cáo")
+
+    assert cac_buoc == [
+        "💾 Lưu file bc.md",
+        "✍️ Đã viết câu trả lời, đang chấm…",
+        "🔁 Chưa đạt (lần 1): Thiếu số liệu.",
+        "✍️ Đã viết câu trả lời, đang chấm…",
+        "✅ Đạt",
+    ]
+    assert isinstance(kq, KetQua) and kq.da_dat and kq.so_lan_cham == 2
 
 
 def test_goi_tool_roi_dat_ngay(kich_ban, tmp_path):
