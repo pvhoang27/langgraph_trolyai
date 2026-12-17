@@ -7,7 +7,7 @@ Repo có hai phần:
 | Thư mục | Dành cho | Nội dung |
 |---|---|---|
 | [`step_by_step/`](step_by_step/) | **Học**: đi từng bước như khóa học | 3 thư mục: bộ công cụ → tách người dùng → trợ lý hoàn chỉnh. Giữ nguyên code gốc, chỉ đổi sang model và công cụ tìm kiếm miễn phí |
-| [`trolyai/`](trolyai/) | **Dùng**: bản chuẩn của con trợ lý | Gọn trong 3 file `tools.py`, `agent.py`, `app.py`; sửa các lỗi của bản từng bước |
+| [`trolyai/`](trolyai/) | **Dùng**: bản chuẩn của con trợ lý | Cấu trúc chuẩn LangGraph (`src/trolyai/`, `langgraph.json`, `tests/`), một graph cho mọi người dùng; sửa các lỗi của bản từng bước |
 
 Nên đọc `step_by_step/` trước để hiểu từng mảnh ghép, rồi xem `trolyai/` để thấy cùng ý tưởng được viết lại cho chắc chắn hơn.
 
@@ -20,7 +20,9 @@ langgraph_trolyai/
 │   ├── step_by_step_kaggle.ipynb
 │   └── README.md
 └── trolyai/
-    ├── tools.py, agent.py, app.py, requirements.txt
+    ├── src/trolyai/           context, state, prompts, tools, nodes, graph, api
+    ├── app.py, langgraph.json, pyproject.toml
+    ├── tests/
     ├── trolyai_kaggle.ipynb
     └── README.md
 ```
