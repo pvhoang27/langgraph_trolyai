@@ -1,0 +1,6 @@
+langgraph
+langgraph-checkpoint-sqlite
+langchain-openai
+langchain-community
+ddgs
+gradio>=6
